@@ -1,0 +1,27 @@
+# Production reverse proxy: automatic HTTPS (Let's Encrypt) for APP_DOMAIN.
+# The browser app and the API share one origin: https://APP_DOMAIN and https://APP_DOMAIN/api/v1.
+# Set TRUSTED_PROXY_COUNT=1 for the API so rate limits use the real client address.
+{$APP_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	}
+
+	handle /api/* {
+		# Interactive API docs stay internal even if EXPOSE_API_DOCS is set by mistake.
+		@docs path /api/docs* /api/openapi.json
+		respond @docs 404
+		reverse_proxy api:8000
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

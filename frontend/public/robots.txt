@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /$
+Disallow: /dashboard
+Disallow: /domains
+Disallow: /scans
+Disallow: /monitoring
+Disallow: /reports
+Disallow: /billing
+Disallow: /settings
+Disallow: /support
+Disallow: /admin

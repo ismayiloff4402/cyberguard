@@ -1,0 +1,27 @@
+[project]
+name = "cyberguard-backend"
+version = "1.0.0"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 160
+target-version = "py312"
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+ignore = ["S101", "S105", "S106", "B008", "S311", "UP042", "S110", "S112"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "B", "E501"]
+"app/i18n/*" = ["E501"]
+"app/scoring/registry.py" = ["E501"]
+
+[tool.coverage.run]
+source = ["app"]
+omit = ["app/worker/celery_app.py"]

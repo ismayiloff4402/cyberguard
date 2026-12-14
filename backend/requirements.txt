@@ -1,0 +1,20 @@
+# Runtime dependencies (pinned, tested together)
+fastapi==0.168.0
+uvicorn[standard]==0.57.0
+SQLAlchemy==2.1.10
+psycopg[binary]==3.3.10
+alembic==1.20.1
+pydantic==2.14.4
+pydantic-settings==2.16.4
+email-validator==2.4.0
+PyJWT[crypto]==2.15.1
+cryptography==51.0.1
+httpx==0.29.0
+certifi==2026.11.20
+dnspython==2.9.2
+idna==3.22
+publicsuffixlist==1.1.2.20261213
+sslyze==7.0.1
+celery[redis]==5.7.0
+redis==8.2.1
+reportlab==5.1.3
