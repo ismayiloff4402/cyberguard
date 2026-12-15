@@ -1,0 +1,14 @@
+# Netlify build for the CyberGuard web front end (Next.js). The API runs on Render (render.yaml).
+# Set NEXT_PUBLIC_SITE_URL, NEXT_PUBLIC_API_URL, NEXT_PUBLIC_SUPABASE_URL and
+# NEXT_PUBLIC_SUPABASE_ANON_KEY in Netlify's environment variables, then redeploy.
+
+[build]
+  base = "frontend"
+  command = "npm run build"
+  publish = ".next"
+  # Skip the build when nothing in the front end changed.
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ../netlify.toml"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"

@@ -1,0 +1,104 @@
+# Render Blueprint for the CyberGuard back end (API, scan worker, PostgreSQL, Redis).
+# The web front end is deployed separately on Netlify (see netlify.toml).
+# Deploy: https://dashboard.render.com/blueprint/new?repo=https://github.com/ismayiloff4402/cyberguard
+# Full steps: docs/DEPLOYMENT.md, "Netlify + Render".
+
+envVarGroups:
+  # Shared, non-secret settings. Add SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD,
+  # SMTP_FROM and SUPPORT_EMAIL here in the Render dashboard to turn on e-mail.
+  - name: cyberguard-settings
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: SCAN_DISPATCH
+        value: celery
+      # The site's public address on Netlify. Change both if you use your own domain.
+      - key: FRONTEND_URL
+        value: https://cyberguard-az.netlify.app
+      - key: CORS_ORIGINS
+        value: https://cyberguard-az.netlify.app
+      # Render's edge (Cloudflare) sets this header on every request; X-Forwarded-For
+      # can be spoofed there, so it is not used.
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP
+      - key: TRUSTED_PROXY_COUNT
+        value: "0"
+
+services:
+  - type: web
+    name: cyberguard-az-api
+    runtime: docker
+    region: frankfurt
+    plan: starter
+    branch: main
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    preDeployCommand: alembic upgrade head
+    healthCheckPath: /api/v1/health/ready
+    buildFilter:
+      paths:
+        - backend/**
+    envVars:
+      - fromGroup: cyberguard-settings
+      - key: WEB_CONCURRENCY
+        value: "2"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cyberguard-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: cyberguard-redis
+          property: connectionString
+      # Asked once when the Blueprint is created.
+      - key: SUPABASE_URL
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
+
+  - type: worker
+    name: cyberguard-az-worker
+    runtime: docker
+    region: frankfurt
+    plan: starter
+    branch: main
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    # One process runs the scans and the scheduler (beat). Run a single instance only.
+    dockerCommand: celery -A app.worker.celery_app:celery_app worker --beat --schedule=/tmp/celerybeat-schedule --loglevel=INFO --concurrency=2
+    buildFilter:
+      paths:
+        - backend/**
+    envVars:
+      - fromGroup: cyberguard-settings
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cyberguard-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: cyberguard-redis
+          property: connectionString
+      - key: SUPABASE_URL
+        fromService:
+          type: web
+          name: cyberguard-az-api
+          envVarKey: SUPABASE_URL
+
+  - type: keyvalue
+    name: cyberguard-redis
+    region: frankfurt
+    plan: free
+    maxmemoryPolicy: noeviction
+    ipAllowList: []  # reachable only from this Render account's services
+
+databases:
+  - name: cyberguard-db
+    region: frankfurt
+    plan: basic-256mb
+    postgresMajorVersion: "17"
+    databaseName: cyberguard
+    user: cyberguard
+    ipAllowList: []  # reachable only from this Render account's services

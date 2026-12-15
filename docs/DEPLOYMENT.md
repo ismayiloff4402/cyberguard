@@ -11,6 +11,12 @@ Internet ──443──▶ Caddy ──/api/*──▶ api (FastAPI, 2 workers)
                  db (PostgreSQL 17)                redis (queue, rate limits)
 ```
 
+There are two supported setups:
+
+* **One server with Docker** (sections 1–9): everything on a Linux server you rent.
+* **Netlify + Render** (section 10): managed hosting, no server to look after. The web app runs
+  on Netlify, the API, scan worker, PostgreSQL and Redis on Render.
+
 ## 1. Prerequisites
 
 * A server with Docker Engine and the Compose plugin, ports 80 and 443 open.
@@ -157,3 +163,79 @@ Schedule the dump daily (cron) and copy it off the server. Redis holds no durabl
 The frontend can also be deployed to Vercel or Netlify (set the `NEXT_PUBLIC_*` variables) with
 the backend on a server; then set `NEXT_PUBLIC_API_URL` to the API's public URL and add the
 frontend origin to `CORS_ORIGINS`.
+
+## 10. Netlify + Render (managed hosting)
+
+```
+Browser ──▶ Netlify (Next.js web app)  https://cyberguard-az.netlify.app
+   └──────▶ Render  cyberguard-az-api     (FastAPI)  https://cyberguard-az-api.onrender.com
+            Render  cyberguard-az-worker  (Celery worker + scheduler)
+            Render  cyberguard-db         (PostgreSQL 17)   cyberguard-redis (Key Value)
+```
+
+The repository holds both configurations: `netlify.toml` (web app) and `render.yaml` (Render
+Blueprint for everything else). Both rebuild automatically on every push to `main`.
+
+**Cost.** Netlify's free plan covers the web app at low traffic. On Render the Blueprint uses
+two Starter services, a Basic-256mb database and a free Key Value instance: about 20 USD a month
+at Render's list prices (check render.com/pricing). Render's free web plan sleeps and its free
+database expires, so they are not used.
+
+### 10.1 Supabase
+
+As in section 2, with the Netlify address:
+
+* Site URL: `https://cyberguard-az.netlify.app`
+* Redirect URLs: `https://cyberguard-az.netlify.app/auth/callback**`
+
+### 10.2 Render (API, worker, database, Redis)
+
+1. Open https://dashboard.render.com/blueprint/new?repo=https://github.com/ismayiloff4402/cyberguard
+   and sign in with GitHub. Give Render access to the repository if asked.
+2. Fill in the two values Render asks for:
+   * `SUPABASE_URL`: the Supabase Project URL.
+   * `ADMIN_EMAILS`: the e-mail you will register with (comma-separated for several admins).
+3. Click **Deploy Blueprint**. The first build takes about 10 minutes. Database migrations run
+   automatically before each API release.
+4. Check the API address on the `cyberguard-az-api` service page. If it is not
+   `https://cyberguard-az-api.onrender.com`, use the real one for `NEXT_PUBLIC_API_URL` below.
+5. Legacy Supabase projects only (shared JWT secret instead of signing keys): add
+   `SUPABASE_JWT_SECRET` to the `cyberguard-az-api` service's environment.
+6. Optional: add `SUPABASE_SERVICE_ROLE_KEY` to `cyberguard-az-api` (account deletion also
+   removes the Supabase sign-in).
+7. E-mail: add `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` and
+   `SUPPORT_EMAIL` to the **cyberguard-settings** environment group. Both services read it.
+   Without SMTP the app works and says that e-mail is not configured.
+
+The API refuses to start with unsafe production settings and names the setting in its log.
+`CLIENT_IP_HEADER=CF-Connecting-IP` makes rate limits use the visitor's IP as set by Render's
+edge; do not copy it to setups where clients can reach the API directly.
+
+Run only **one** worker instance: it also runs the scheduler.
+
+### 10.3 Netlify (web app)
+
+1. In the `cyberguard-az` project: **Project configuration → Build & deploy → Continuous
+   deployment → Link repository**, choose GitHub and `ismayiloff4402/cyberguard`, branch `main`.
+   Build settings come from `netlify.toml`; Netlify adds its Next.js runtime automatically.
+2. **Project configuration → Environment variables**:
+
+   | Variable | Value |
+   | --- | --- |
+   | `NEXT_PUBLIC_SITE_URL` | `https://cyberguard-az.netlify.app` |
+   | `NEXT_PUBLIC_API_URL` | the Render API address from 10.2 |
+   | `NEXT_PUBLIC_SUPABASE_URL` | the Supabase Project URL |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | the Supabase anon / publishable key |
+
+   These are built into the pages, so **redeploy** after changing them (Deploys → Trigger
+   deploy).
+3. Open `https://cyberguard-az.netlify.app`, register with the e-mail from `ADMIN_EMAILS` and
+   confirm it.
+
+### 10.4 Your own domain
+
+Add the domain in Netlify (**Domain management**), then change `FRONTEND_URL` and
+`CORS_ORIGINS` in the Render **cyberguard-settings** group, `NEXT_PUBLIC_SITE_URL` in Netlify,
+and the Site URL and Redirect URL in Supabase to the new address. For the API on your own
+domain (for example `api.example.az`), add it under the API service's **Custom Domains** in
+Render and update `NEXT_PUBLIC_API_URL`.

@@ -103,7 +103,9 @@ Redis fixed-window limits (in-process fallback in development), configurable via
 | Contact form per IP, support messages per user | 5 / hour (plus a honeypot field on the public form) |
 
 Client IPs are taken from `X-Forwarded-For` only for the number of proxies set in
-`TRUSTED_PROXY_COUNT`, so the header cannot be spoofed to evade limits.
+`TRUSTED_PROXY_COUNT`, so the header cannot be spoofed to evade limits. Behind an edge that
+overwrites a dedicated header on every request (Render: `CF-Connecting-IP`), `CLIENT_IP_HEADER`
+names it instead; a value that is not a valid IP address is ignored.
 
 ## 6. Secrets
 

@@ -1,6 +1,7 @@
 """Application settings loaded from environment variables (see .env.example)."""
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 from typing import Literal
 
@@ -44,6 +45,10 @@ class Settings(BaseSettings):
     frontend_url: str = "http://localhost:3000"
     cors_origins: str = "http://localhost:3000"
     trusted_proxy_count: int = 0  # number of reverse proxies in front of the API
+    # Header that carries the visitor's IP, set and overwritten by the edge proxy on every
+    # request (e.g. CF-Connecting-IP on Render). Takes precedence over TRUSTED_PROXY_COUNT.
+    # Leave empty unless every request reaches the API through that proxy.
+    client_ip_header: str = ""
     expose_api_docs: bool = False
 
     # --- E-mail ----------------------------------------------------------------------
@@ -98,6 +103,24 @@ class Settings(BaseSettings):
     def _strip_slash(cls, v: str) -> str:
         return v.rstrip("/")
 
+    @field_validator("database_url")
+    @classmethod
+    def _psycopg_driver(cls, v: str) -> str:
+        # Hosting providers (Render, Heroku, Supabase) hand out postgres:// or postgresql://
+        # URLs; SQLAlchemy needs the driver named to use psycopg 3.
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v[len(prefix):]
+        return v
+
+    @field_validator("client_ip_header")
+    @classmethod
+    def _header_name(cls, v: str) -> str:
+        v = v.strip()
+        if v and not re.fullmatch(r"[A-Za-z0-9-]{1,64}", v):
+            raise ValueError("CLIENT_IP_HEADER must be a plain HTTP header name")
+        return v.lower()
+
     @property
     def broker_url(self) -> str:
         return self.celery_broker_url or self.redis_url
@@ -143,6 +166,8 @@ class Settings(BaseSettings):
             problems.append("DATABASE_URL still uses a default or example password")
         if self.scan_dispatch != "celery":
             problems.append("SCAN_DISPATCH must be 'celery' (run the worker and beat services)")
+        if self.supabase_jwt_secret and len(self.supabase_jwt_secret) < 32:
+            problems.append("SUPABASE_JWT_SECRET is too short: use the project's real JWT secret or leave it empty")
         if self.scanner_ca_bundle:
             problems.append("SCANNER_CA_BUNDLE must be empty: certificate checks would trust a non-public CA")
         return problems

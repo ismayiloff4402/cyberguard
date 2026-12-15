@@ -62,6 +62,8 @@ cyberguard/
 ├── deploy/Caddyfile        HTTPS reverse proxy
 ├── docs/                   architecture, security, scoring, deployment
 ├── docker-compose.yml      db, redis, migrate, api, worker, beat, web, caddy (tls profile)
+├── render.yaml             Render Blueprint: API, worker, PostgreSQL, Redis
+├── netlify.toml            Netlify build for the web app
 └── .github/workflows/ci.yml
 ```
 
@@ -175,8 +177,12 @@ never contact real third-party hosts. CI runs both suites and builds both Docker
 
 ## Deploy
 
-See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). In short: point a DNS record at a server, fill
-`.env`, run `docker compose --profile tls up -d --build`. Caddy obtains the HTTPS certificate.
+Two supported setups, both described in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md):
+
+* **Netlify + Render** (managed): web app on Netlify (`netlify.toml`), API, worker, PostgreSQL and
+  Redis on Render (`render.yaml` Blueprint). See section 10.
+* **One server with Docker**: point a DNS record at a server, fill `.env`, run
+  `docker compose --profile tls up -d --build`. Caddy obtains the HTTPS certificate.
 
 ## Operations
 
