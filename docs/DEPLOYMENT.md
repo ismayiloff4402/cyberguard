@@ -239,3 +239,21 @@ Add the domain in Netlify (**Domain management**), then change `FRONTEND_URL` an
 and the Site URL and Redirect URL in Supabase to the new address. For the API on your own
 domain (for example `api.example.az`), add it under the API service's **Custom Domains** in
 Render and update `NEXT_PUBLIC_API_URL`.
+
+## 11. Cloudflare Workers + Render (replaces Netlify)
+
+The web app is built with [vinext](https://github.com/cloudflare/vinext) (Next.js API on Vite) and
+runs on Cloudflare Workers at `https://cyberguard.cyberguard-az.workers.dev`. The API stays on Render.
+
+* Config: `frontend/vite.config.ts` and `frontend/cloudflare.config.ts` (Worker `cyberguard`).
+* Deploys: `.github/workflows/deploy-cloudflare.yml`, on every push to `main` that touches `frontend/`.
+  It needs the repository secret `CLOUDFLARE_API_TOKEN` (Cloudflare dashboard, **My Profile > API Tokens >
+  Create Token > Edit Cloudflare Workers**). The `NEXT_PUBLIC_*` values are set in the workflow and can be
+  overridden with repository variables of the same name.
+* Local: `npm run dev:vinext`, `npm run build:vinext`, `npm run start:vinext`. `next dev`/`next build` still work.
+* Headers: `next.config.ts` and `src/proxy.ts` (CSP nonce) run unchanged on Workers; no `_headers` file needed.
+* Supabase: add `https://cyberguard.cyberguard-az.workers.dev/**` to **Authentication > URL Configuration >
+  Redirect URLs**, and set it as the Site URL.
+* Render: `FRONTEND_URL` and `CORS_ORIGINS` in `render.yaml` point at the Workers address.
+* Own domain: add it to the Cloudflare account as a zone, then attach it to the Worker under
+  **Workers & Pages > cyberguard > Settings > Domains & Routes**, and update the URLs above.
