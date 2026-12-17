@@ -1,5 +1,5 @@
 # Render Blueprint for the CyberGuard back end (API, scan worker, PostgreSQL, Redis).
-# The web front end is deployed separately on Netlify (see netlify.toml).
+# The web front end is deployed separately on Cloudflare Workers (.github/workflows/deploy-cloudflare.yml).
 # Deploy: https://dashboard.render.com/blueprint/new?repo=https://github.com/ismayiloff4402/cyberguard
 # Full steps: docs/DEPLOYMENT.md, "Netlify + Render".
 
@@ -12,11 +12,12 @@ envVarGroups:
         value: production
       - key: SCAN_DISPATCH
         value: celery
-      # The site's public address on Netlify. Change both if you use your own domain.
+      # The site's public address on Cloudflare Workers. Change both if you use your own domain.
+      # The Netlify origin stays allowed until that site is shut down.
       - key: FRONTEND_URL
-        value: https://cyberguard-az.netlify.app
+        value: https://cyberguard.cyberguard-az.workers.dev
       - key: CORS_ORIGINS
-        value: https://cyberguard-az.netlify.app
+        value: https://cyberguard.cyberguard-az.workers.dev,https://cyberguard-az.netlify.app
       # Render's edge (Cloudflare) sets this header on every request; X-Forwarded-For
       # can be spoofed there, so it is not used.
       - key: CLIENT_IP_HEADER
